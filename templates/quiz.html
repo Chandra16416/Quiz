@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuizAI - Take Quiz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; }
+        
+        .option {
+            transform: scale(1);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .option:not(.disabled):hover {
+            transform: scale(1.01);
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+            box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.1), 0 4px 6px -2px rgba(59, 130, 246, 0.05);
+        }
+        
+        .option.correct { 
+            border-color: #10b981 !important; 
+            background: #ecfdf5; 
+            color: #065f46; 
+            border-width: 2px;
+            box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.2);
+            transform: scale(1.02);
+            z-index: 10;
+        }
+        .option.wrong { 
+            border-color: #ef4444 !important; 
+            background: #fef2f2; 
+            color: #991b1b; 
+            border-width: 2px;
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        
+        .disabled { pointer-events: none; opacity: 0.8; }
+        
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+        
+        .progress-bar-fill {
+            transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+    <!-- Top Navigation Readout -->
+    <header class="bg-white/90 backdrop-blur-md shadow-sm border-b border-gray-200 z-20">
+        <div class="max-w-4xl mx-auto px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+                <button onclick="window.location.href='/dashboard'" class="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-500 transition-colors">
+                    <i class="fas fa-times text-lg"></i>
+                </button>
+                <div class="h-8 w-px bg-gray-200"></div>
+                <div>
+                    <h2 class="font-extrabold text-gray-800 text-lg sm:text-xl">AI Generated Quiz</h2>
+                    <p class="text-xs text-gray-500 font-medium tracking-wide uppercase mt-0.5">Focus Mode</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-4 bg-gray-50 px-4 py-2 rounded-2xl border border-gray-100">
+                <div class="text-sm font-bold text-gray-500">Score: <span id="score-display" class="text-blue-600 text-lg ml-1">0</span></div>
+                <div class="h-6 w-px bg-gray-300"></div>
+                <div id="progress" class="text-gray-700 font-bold text-lg"><span class="text-blue-600">1</span>/10</div>
+            </div>
+        </div>
+        <!-- Progress Bar -->
+        <div class="h-1.5 w-full bg-gray-100">
+            <div id="progress-bar" class="progress-bar-fill h-full bg-gradient-to-r from-blue-500 to-indigo-600 w-0"></div>
+        </div>
+    </header>
+
+    <!-- Quiz Content Area -->
+    <main class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 pb-20 overflow-y-auto relative bg-[url('https://www.transparenttextures.com/patterns/notebook.png')]">
+        
+        <div id="qCard" class="bg-white p-8 sm:p-12 rounded-[2.5rem] shadow-[0_20px_50px_rgba(0,0,0,0.08)] border border-white w-full max-w-3xl relative z-10 transition-all duration-300">
+            
+            <div class="flex justify-between items-start mb-8 gap-4">
+                <div class="bg-blue-50 text-blue-600 px-4 py-1.5 rounded-full text-sm font-bold tracking-wide border border-blue-100 shadow-sm inline-block">
+                    Question <span id="q-num">1</span>
+                </div>
+                <div class="w-12 h-12 rounded-full border-4 border-gray-50 flex items-center justify-center relative bg-white shadow-sm">
+                    <svg class="absolute inset-0 w-full h-full transform -rotate-90">
+                        <circle cx="20" cy="20" r="18" fill="none" class="stroke-current text-gray-200" stroke-width="4"></circle>
+                        <circle id="timer-circle" cx="20" cy="20" r="18" fill="none" class="stroke-current text-blue-500 transition-all duration-1000" stroke-width="4" stroke-dasharray="113" stroke-dashoffset="0"></circle>
+                    </svg>
+                    <span id="timer-text" class="text-xs font-bold text-gray-700 relative z-10">30</span>
+                </div>
+            </div>
+
+            <h1 id="qText" class="text-2xl sm:text-3xl font-extrabold mb-10 text-gray-800 leading-tight">Loading your question...</h1>
+            
+            <div id="options" class="flex flex-col gap-4">
+                <!-- Options injected here -->
+            </div>
+            
+            <!-- Result Popup feedback (Hidden initially) -->
+            <div id="feedback" class="absolute -bottom-6 left-1/2 transform -translate-x-1/2 bg-white px-6 py-3 rounded-full shadow-lg border hidden items-center gap-3 animate__animated animate__fadeInUp animate__faster z-20">
+                <i id="feedback-icon" class="fas fa-check-circle text-green-500 text-xl"></i>
+                <span id="feedback-text" class="font-bold text-gray-800">Correct! Great job.</span>
+            </div>
+        </div>
+    </main>
+
+    <!-- Results Modal (Hidden) -->
+    <div id="results-modal" class="hidden fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-[2rem] p-10 max-w-md w-full text-center shadow-2xl animate__animated animate__zoomIn animate__faster">
+            <div class="w-24 h-24 bg-gradient-to-br from-yellow-400 to-orange-500 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg shadow-orange-500/30 text-white text-4xl">
+                🏆
+            </div>
+            <h2 class="text-3xl font-extrabold text-gray-800 mb-2">Quiz Complete!</h2>
+            <p class="text-gray-500 font-medium mb-8">You've successfully finished the quiz.</p>
+            
+            <div class="bg-gray-50 rounded-3xl p-6 mb-8 border border-gray-100 shadow-inner">
+                <div class="text-sm font-bold text-gray-400 uppercase tracking-wide mb-1">Final Score</div>
+                <div class="text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">
+                    <span id="final-score">0</span><span class="text-3xl text-gray-300">/10</span>
+                </div>
+                <div id="score-msg" class="text-sm font-medium mt-3 text-gray-500">Impressive work!</div>
+            </div>
+            
+            <button onclick="window.location.href='/dashboard'" class="w-full py-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-2xl font-bold shadow-lg shadow-blue-500/30 transition-all text-lg flex items-center justify-center gap-2">
+                <i class="fas fa-home"></i> Return to Dashboard
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const questions = [
+            {% for q in questions %}
+            {text: "{{ q.text|escape }}", opts: ["{{ q.op1|escape }}", "{{ q.op2|escape }}", "{{ q.op3|escape }}"], ans: {{ q.correct }} },
+            {% endfor %}
+        ];
+
+        let current = 0;
+        let score = 0;
+        let timerInterval;
+
+        function updateProgress() {
+            const percent = ((current) / questions.length) * 100;
+            document.getElementById('progress-bar').style.width = percent + '%';
+        }
+
+        function loadQuestion() {
+            if(current >= questions.length || questions.length === 0) { 
+                showResults();
+                return; 
+            }
+            
+            // Animation out/in
+            const card = document.getElementById('qCard');
+            card.classList.remove('animate__fadeInRight');
+            void card.offsetWidth; // trigger reflow
+            card.classList.add('animate__animated', 'animate__fadeInRight', 'animate__faster');
+            
+            document.getElementById('feedback').classList.add('hidden');
+            
+            document.getElementById('progress').innerHTML = `<span class="text-blue-600">${current + 1}</span>/${questions.length}`;
+            document.getElementById('q-num').innerText = current + 1;
+            updateProgress();
+            
+            const q = questions[current];
+            document.getElementById('qText').innerText = q.text;
+            const optDiv = document.getElementById('options');
+            optDiv.innerHTML = '';
+            
+            const letters = ['A', 'B', 'C', 'D'];
+            
+            q.opts.forEach((o, i) => {
+                const btn = document.createElement('button');
+                btn.className = "option disabled:opacity-70 w-full p-5 border-2 border-gray-200 bg-white rounded-2xl text-left font-semibold text-gray-700 flex items-center gap-4 relative overflow-hidden group";
+                
+                btn.innerHTML = `
+                    <div class="w-10 h-10 rounded-xl bg-gray-100 text-gray-500 flex items-center justify-center font-bold text-lg group-hover:bg-blue-100 group-hover:text-blue-600 transition-colors shrink-0">
+                        ${letters[i]}
+                    </div>
+                    <span class="text-lg leading-relaxed">${o}</span>
+                    <div class="absolute right-6 opacity-0 icon-indicator transition-opacity">
+                        <i class="fas fa-check-circle text-2xl text-green-500 hidden correct-icon"></i>
+                        <i class="fas fa-times-circle text-2xl text-red-500 hidden wrong-icon"></i>
+                    </div>
+                `;
+                
+                btn.onclick = () => check(btn, i);
+                optDiv.appendChild(btn);
+            });
+            
+            startTimer();
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            let timeleft = 30;
+            document.getElementById('timer-text').innerText = timeleft;
+            const circle = document.getElementById('timer-circle');
+            circle.style.strokeDashoffset = '0';
+            
+            timerInterval = setInterval(() => {
+                timeleft--;
+                document.getElementById('timer-text').innerText = timeleft;
+                
+                const percent = timeleft / 30;
+                const offset = 113 - (113 * percent);
+                circle.style.strokeDashoffset = offset;
+                
+                if(timeleft <= 10) circle.classList.replace('text-blue-500', 'text-red-500');
+                else circle.classList.replace('text-red-500', 'text-blue-500');
+                
+                if(timeleft <= 0) {
+                    clearInterval(timerInterval);
+                    handleTimeout();
+                }
+            }, 1000);
+        }
+
+        function handleTimeout() {
+            const correct = questions[current].ans;
+            const options = document.querySelectorAll('.option');
+            
+            options.forEach(opt => opt.classList.add('disabled'));
+            
+            const correctBtn = options[correct];
+            correctBtn.classList.add('correct');
+            correctBtn.querySelector('.correct-icon').classList.remove('hidden');
+            correctBtn.querySelector('.icon-indicator').style.opacity = '1';
+            
+            showFeedback(false, "Time's up!");
+            
+            setTimeout(() => { current++; loadQuestion(); }, 2000);
+        }
+
+        function check(btn, idx) {
+            clearInterval(timerInterval);
+            const correct = questions[current].ans;
+            const options = document.querySelectorAll('.option');
+            
+            options.forEach(opt => opt.classList.add('disabled'));
+            
+            if(idx === correct) {
+                btn.classList.add('correct');
+                btn.querySelector('.correct-icon').classList.remove('hidden');
+                btn.querySelector('.icon-indicator').style.opacity = '1';
+                score++;
+                document.getElementById('score-display').innerText = score;
+                showFeedback(true, "Correct! Well done.");
+            } else {
+                btn.classList.add('wrong');
+                btn.querySelector('.wrong-icon').classList.remove('hidden');
+                btn.querySelector('.icon-indicator').style.opacity = '1';
+                
+                const correctBtn = options[correct];
+                correctBtn.classList.add('correct');
+                correctBtn.querySelector('.correct-icon').classList.remove('hidden');
+                correctBtn.querySelector('.icon-indicator').style.opacity = '1';
+                
+                showFeedback(false, "Incorrect.");
+            }
+            
+            setTimeout(() => { current++; loadQuestion(); }, 1800);
+        }
+        
+        function showFeedback(isCorrect, msg) {
+            const feedback = document.getElementById('feedback');
+            const icon = document.getElementById('feedback-icon');
+            const text = document.getElementById('feedback-text');
+            
+            feedback.classList.remove('hidden', 'border-green-200', 'border-red-200');
+            
+            if(isCorrect) {
+                feedback.classList.add('border-green-200');
+                icon.className = 'fas fa-check-circle text-green-500 text-xl';
+                text.className = 'font-bold text-green-700';
+            } else {
+                feedback.classList.add('border-red-200');
+                icon.className = 'fas fa-times-circle text-red-500 text-xl';
+                text.className = 'font-bold text-red-700';
+            }
+            
+            text.innerText = msg;
+        }
+
+        function showResults() {
+            document.getElementById('progress-bar').style.width = '100%';
+            const modal = document.getElementById('results-modal');
+            modal.classList.remove('hidden');
+            
+            document.getElementById('final-score').innerText = score;
+            const msg = document.getElementById('score-msg');
+            
+            let ratio = 0;
+            if(questions.length > 0) ratio = score / questions.length;
+            
+            if(ratio === 1) msg.innerText = "Perfect! You're a genius! 🌟";
+            else if(ratio >= 0.8) msg.innerText = "Excellent work! Keep it up! ✨";
+            else if(ratio >= 0.6) msg.innerText = "Good job! You're getting there. 👍";
+            else msg.innerText = "Keep practicing! You can do better. 💪";
+            
+            // Confetti effect could go here
+            
+            // Submit score to leaderboard
+            const qid_val = parseInt("{{ qid }}") || null;
+            fetch('/api/submit_score', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ score: score, qid: qid_val })
+            }).catch(e => console.error(e));
+        }
+
+        // Initialize
+        if(questions.length > 0) {
+            loadQuestion();
+        } else {
+            document.getElementById('qText').innerText = "Oops! No questions found for this topic.";
+            document.getElementById('options').innerHTML = `<button onclick="window.location.href='/dashboard'" class="w-full py-4 mt-6 bg-blue-600 text-white rounded-2xl font-bold shadow-lg hover:bg-blue-700 transition">Go back to Dashboard</button>`;
+            document.getElementById('timer-text').innerText = "0";
+            document.getElementById('timer-circle').style.strokeDashoffset = "113";
+        }
+    </script>
+</body>
+</html>

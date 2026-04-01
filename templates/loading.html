@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuizAI - Generating...</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .pulser {
+            position: relative;
+        }
+        .pulser::before, .pulser::after {
+            content: '';
+            position: absolute;
+            inset: -20px;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            animation: ripple 2s linear infinite;
+        }
+        .pulser::after { animation-delay: 1s; }
+        @keyframes ripple {
+            0% { transform: scale(1); opacity: 0.8; }
+            100% { transform: scale(2); opacity: 0; }
+        }
+        .loading-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+        }
+        .loading-bar-inner {
+            height: 100%;
+            width: 50%;
+            background: white;
+            border-radius: 10px;
+            position: absolute;
+            animation: load 2s ease-in-out infinite alternate;
+        }
+        @keyframes load {
+            0% { left: 0; width: 30%; }
+            100% { left: 70%; width: 30%; }
+        }
+    </style>
+</head>
+<body class="h-screen bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-700 flex flex-col items-center justify-center text-white p-6 overflow-hidden">
+    <!-- Decorative background elements -->
+    <div class="absolute top-10 left-10 w-64 h-64 bg-blue-400 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob"></div>
+    <div class="absolute top-10 right-10 w-64 h-64 bg-purple-400 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob animation-delay-2000"></div>
+    <div class="absolute -bottom-8 left-20 w-64 h-64 bg-indigo-400 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob animation-delay-4000"></div>
+
+    <div class="relative z-10 flex flex-col items-center">
+        <div class="pulser bg-white/10 p-6 rounded-full backdrop-blur-md mb-10 shadow-[0_0_40px_rgba(255,255,255,0.2)]">
+            <div class="text-7xl animate__animated animate__pulse animate__infinite">🧠</div>
+        </div>
+        
+        <h1 class="text-4xl font-extrabold mb-4 tracking-tight animate__animated animate__fadeInUp">Crafting Your Quiz</h1>
+        <p class="text-blue-100 text-center max-w-md text-lg mb-10 font-medium animate__animated animate__fadeInUp animate__delay-1s" id="status-text">
+            Analyzing content and designing brain-teasing questions for you...
+        </p>
+
+        <div class="w-64 max-w-full animate__animated animate__fadeInUp animate__delay-1s">
+            <div class="loading-bar">
+                <div class="loading-bar-inner"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Changing text to show progress psychologically
+        const texts = [
+            "Analyzing knowledge base...",
+            "Formulating multiple-choice questions...",
+            "Validating answers with AI...",
+            "Adding finishing touches..."
+        ];
+        let textIdx = 0;
+        setInterval(() => {
+            textIdx = (textIdx + 1) % texts.length;
+            document.getElementById('status-text').style.opacity = '0';
+            setTimeout(() => {
+                document.getElementById('status-text').innerText = texts[textIdx];
+                document.getElementById('status-text').style.opacity = '1';
+            }, 300);
+        }, 3000);
+
+        const params = new URLSearchParams(window.location.search);
+        
+        // Wait a small delay for visual effect before firing request
+        setTimeout(() => {
+            fetch('/api/generate', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    topic: params.get('topic'),
+                    source: params.get('source'),
+                    content: params.get('content')
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    document.getElementById('status-text').innerText = "Done! Redirecting...";
+                    setTimeout(() => window.location.href = '/quiz/' + data.quiz_id, 800);
+                } else { 
+                    alert("Error: " + data.message); 
+                    window.location.href = '/dashboard'; 
+                }
+            })
+            .catch(err => {
+                alert("Network error: " + err);
+                window.location.href = '/dashboard';
+            });
+        }, 1500);
+    </script>
+</body>
+</html>
