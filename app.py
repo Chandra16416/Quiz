@@ -10,7 +10,7 @@ app.secret_key = "pooja_secret_key"
 db.init_app(app)
 
 # Gemini Setup
-api_key = os.getenv("GEMINI_API_KEY", "AIzaSyDjwEayMCMr_s1TBMzFTxc2RQk079dD0gc")
+api_key = os.getenv("GEMINI_API_KEY", "AIzaSyAcUNPGAni4EM5KHM-BcAQgaHFRgm0nRBc")
 genai.configure(api_key=api_key)
 # Ise use karo (Ye naya, fast aur free tier ke liye best hai)
 model = genai.GenerativeModel('gemini-2.5-flash')
